@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPIShield AI | Real-time UPI fraud detection</title>
+<meta name="description" content="UPIShield AI scores every UPI payment with expert rules and four machine-learning models, then decides to allow, verify or block it.">
+<style>
+  :root{
+    --ink:#0f1b33; --ink2:#46536b; --mute:#7a869b; --canvas:#f3f5f9; --paper:#ffffff; --line:#dfe4ec;
+    --navy:#0c1f4a; --navy2:#173a86; --blue:#2a5bd7; --blue-soft:#e8eefc;
+    --ok:#0a8f1f; --ok-bg:#e6f5e9; --warn:#a86b00; --warn-bg:#fff3d6; --bad:#c42a2b; --bad-bg:#fde9e9;
+    --radius:10px;
+    --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:72px}
+  body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.6 var(--font);-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+  :focus-visible{outline:3px solid #7aa2ff;outline-offset:2px;border-radius:4px}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ---------- nav ---------- */
+  .nav{position:sticky;top:0;z-index:20;background:rgba(12,31,74,.96);backdrop-filter:blur(8px);color:#fff}
+  .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:-.01em;text-decoration:none}
+  .brand svg{width:26px;height:26px}
+  .nav nav{display:flex;gap:22px;font-size:14.5px}
+  .nav nav a{text-decoration:none;color:#c9d6f3;padding:6px 0}
+  .nav nav a:hover{color:#fff}
+  @media(max-width:720px){.nav nav a:not(.keep){display:none}}
+
+  /* ---------- hero ---------- */
+  .hero{background:linear-gradient(180deg,var(--navy) 0%,#10286b 100%);color:#fff;padding:64px 0 76px}
+  .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:48px;align-items:center}
+  @media(max-width:980px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+  h1{margin:0 0 18px;font-size:clamp(34px,5vw,54px);line-height:1.08;letter-spacing:-.03em;font-weight:750;max-width:14em}
+  .hero p.lead{font-size:18px;color:#c9d6f3;max-width:34em;margin:0 0 28px}
+  .btns{display:flex;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-block;border-radius:8px;padding:12px 20px;font-weight:650;font-size:15.5px;text-decoration:none;border:1px solid transparent;cursor:pointer;font-family:inherit}
+  .btn.primary{background:#fff;color:var(--navy)}
+  .btn.primary:hover{background:#e6eeff}
+  .btn.ghost{border-color:rgba(255,255,255,.4);color:#fff;background:transparent}
+  .btn.ghost:hover{background:rgba(255,255,255,.1)}
+  .facts{display:flex;gap:28px;flex-wrap:wrap;margin-top:34px;padding-top:22px;border-top:1px solid rgba(255,255,255,.18);color:#c9d6f3;font-size:14px}
+  .facts b{display:block;color:#fff;font-size:22px;letter-spacing:-.02em}
+
+  /* live monitor */
+  .monitor{background:var(--paper);color:var(--ink);border-radius:14px;box-shadow:0 24px 60px rgba(0,8,40,.45);overflow:hidden}
+  .mon-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .mon-head h2{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+  .pulse{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(10,143,31,.5);animation:pulse 1.8s infinite}
+  @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(10,143,31,0)}100%{box-shadow:0 0 0 0 rgba(10,143,31,0)}}
+  .mon-head small{color:var(--mute);font-size:12.5px}
+  .counters{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+  .counters div{padding:12px 16px;border-right:1px solid var(--line)}
+  .counters div:last-child{border-right:0}
+  .counters span{display:block;font-size:12px;color:var(--mute)}
+  .counters b{font-size:22px;letter-spacing:-.02em}
+  .feed{list-style:none;margin:0;padding:0;min-height:392px}
+  .feed li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 18px;border-bottom:1px solid #eef1f6;cursor:pointer;font-size:14px}
+  .feed li:hover{background:#f6f8fc}
+  .feed li:focus-visible{outline-offset:-3px}
+  .feed .l1{font-weight:600}
+  .feed .l2{grid-column:1;color:var(--mute);font-size:12.5px}
+  .feed .r{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+  .feed li.new{animation:slide .35s ease-out}
+  @keyframes slide{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  .mon-foot{padding:10px 18px;font-size:12.5px;color:var(--mute);background:#fafbfd}
+
+  .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 10px 2px 8px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .pill.d0{background:var(--ok-bg);color:var(--ok)}
+  .pill.d1{background:var(--warn-bg);color:var(--warn)}
+  .pill.d2{background:var(--bad-bg);color:var(--bad)}
+  .tag{font-size:11.5px;color:var(--mute)}
+  .tag.fraud{color:var(--bad);font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{padding:72px 0}
+  section.alt{background:var(--paper);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  h2.title{margin:0 0 8px;font-size:clamp(26px,3.4vw,36px);letter-spacing:-.025em;line-height:1.15}
+  p.sub{margin:0 0 32px;color:var(--ink2);font-size:17px;max-width:38em}
+
+  /* tester */
+  .tester{display:grid;grid-template-columns:400px minmax(0,1fr);gap:28px;align-items:start}
+  @media(max-width:940px){.tester{grid-template-columns:minmax(0,1fr)}}
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .panel h3{margin:0 0 12px;font-size:16px}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .presets button{border:1px solid var(--line);background:var(--canvas);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+  .presets button:hover{border-color:var(--blue);background:var(--blue-soft)}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:11px 12px}
+  label{display:block;font-size:13px;color:var(--ink2);margin-bottom:3px}
+  input,select{width:100%;padding:9px 10px;border:1px solid #c9d1de;border-radius:7px;font:inherit;font-size:15px;background:#fff;color:var(--ink)}
+  .full{grid-column:1/-1}
+  .go{grid-column:1/-1;margin-top:4px;background:var(--navy2);color:#fff;border:0;border-radius:8px;padding:13px;font:inherit;font-size:16px;font-weight:650;cursor:pointer}
+  .go:hover{background:var(--navy)}
+  .verdict{display:flex;gap:16px;align-items:center;border-radius:var(--radius);padding:18px 20px}
+  .verdict.d0{background:var(--ok-bg)} .verdict.d1{background:var(--warn-bg)} .verdict.d2{background:var(--bad-bg)}
+  .verdict svg{width:38px;height:38px;flex:none}
+  .verdict .t{font-size:26px;font-weight:750;letter-spacing:-.02em;line-height:1.1}
+  .verdict.d0 .t{color:var(--ok)} .verdict.d1 .t{color:var(--warn)} .verdict.d2 .t{color:var(--bad)}
+  .verdict .s{color:var(--ink2);font-size:14.5px;margin-top:2px}
+  .meter{position:relative;height:12px;border-radius:6px;margin:38px 0 6px;background:linear-gradient(90deg,#34b24a 0 35%,#f3b72a 35% 70%,#e0494a 70% 100%)}
+  .meter i{position:absolute;top:-7px;width:4px;height:26px;background:var(--ink);border-radius:2px;transform:translateX(-2px);transition:left .4s}
+  .meter b{position:absolute;top:-34px;transform:translateX(-50%);font-size:13px;background:var(--ink);color:#fff;border-radius:6px;padding:1px 8px;transition:left .4s;white-space:nowrap}
+  .scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+  .step{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+  .step h4{margin:0 0 6px;font-size:14.5px}
+  .step ul{margin:0;padding-left:20px}
+  .step li{margin:2px 0;font-size:14.5px}
+  .muted{color:var(--mute);font-style:italic;font-size:14.5px}
+  .bars .row{display:grid;grid-template-columns:140px 1fr 56px;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+  .track{height:9px;background:#eaeef5;border-radius:5px;overflow:hidden}
+  .fill{height:100%;background:#7ea0e8;border-radius:5px;transition:width .4s}
+  .row.sel .fill{background:var(--navy2)} .row.sel span:first-child{font-weight:700}
+  .modelpick{margin-top:6px;font-size:14px;color:var(--ink2)}
+  .modelpick select{width:auto;display:inline-block;padding:4px 8px;font-size:14px}
+
+  /* flow */
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--paper)}
+  @media(max-width:860px){.flow{grid-template-columns:1fr}}
+  .flow>div{padding:22px 22px 24px;border-right:1px solid var(--line);position:relative}
+  .flow>div:last-child{border-right:0}
+  @media(max-width:860px){.flow>div{border-right:0;border-bottom:1px solid var(--line)}.flow>div:last-child{border-bottom:0}}
+  .flow h3{margin:0 0 6px;font-size:17px}
+  .flow p{margin:0;color:var(--ink2);font-size:15px}
+  .flow .k{display:inline-block;font-size:12.5px;font-weight:700;color:var(--navy2);background:var(--blue-soft);border-radius:5px;padding:1px 8px;margin-bottom:10px}
+  .flow .zones{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+
+  /* results */
+  .res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+  @media(max-width:940px){.res{grid-template-columns:minmax(0,1fr)}}
+  .res>*,.tester>*,.hero .wrap>*{min-width:0}
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{font-weight:600;color:var(--ink2);font-size:13px}
+  tr.best td{background:var(--blue-soft);font-weight:650}
+  .stack{display:flex;gap:2px;height:30px;border-radius:6px;overflow:hidden;margin:6px 0 4px}
+  .stack div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12.5px;font-weight:650;min-width:2px}
+  .stack .d0{background:#2f9e44}.stack .d1{background:#e8a317;color:#2a1c00}.stack .d2{background:#d23b3c}
+  .legendrow{display:flex;gap:16px;font-size:13px;color:var(--ink2);flex-wrap:wrap;margin-bottom:14px}
+  .legendrow span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .legendrow .a::before{background:#2f9e44}.legendrow .b::before{background:#e8a317}.legendrow .c::before{background:#d23b3c}
+  figure{margin:0}
+  figure img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+  figcaption{font-size:13.5px;color:var(--ink2);margin-top:8px}
+  .figs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px}
+  @media(max-width:860px){.figs{grid-template-columns:1fr}}
+
+  /* method */
+  ol.method{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+  @media(max-width:860px){ol.method{grid-template-columns:1fr}}
+  ol.method li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:4px 12px;padding:16px 0;border-top:1px solid var(--line)}
+  ol.method li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--navy2);color:#fff;display:grid;place-items:center;font-size:13.5px;font-weight:700;grid-row:1/3}
+  ol.method h3{margin:0;font-size:16px}
+  ol.method p{margin:0;color:var(--ink2);font-size:14.5px}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:#eef1f7;padding:1px 6px;border-radius:4px}
+  .limits{max-width:46em}
+  .wrap>.limits{margin:0}
+  .limits p{color:var(--ink2);margin:0 0 12px}
+  footer{background:var(--navy);color:#c9d6f3;padding:34px 0;font-size:14.5px}
+  footer b{color:#fff}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#top" aria-label="UPIShield AI home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5 13 12 15 7-2 12-7.500 12-15V7L16 2z" fill="#2a5bd7"/><path d="M10.500 16.500 14.500 20.500 22 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    UPIShield AI</a>
+  <nav aria-label="Main">
+    <a href="#try" class="keep">Try it</a><a href="#how">How it works</a><a href="#results">Results</a><a href="#method">Method</a>
+  </nav>
+</div></header>
+
+<main id="top">
+<div class="hero"><div class="wrap">
+  <div>
+    <h1>Stop UPI fraud before the money leaves.</h1>
+    <p class="lead">UPIShield AI checks every payment with expert rules and four machine-learning models, then decides in milliseconds: allow it, ask for verification, or block it.</p>
+    <div class="btns"><a class="btn primary" href="#try">Check a payment</a><a class="btn ghost" href="#results">See the results</a></div>
+    <div class="facts">
+      <div><b class="num" id="fx1">-</b>of fraud stopped or sent to verification</div>
+      <div><b class="num" id="fx2">-</b>of genuine payments pass instantly</div>
+      <div><b>25</b>behaviour signals per payment</div>
+    </div>
+  </div>
+
+  <div class="monitor" role="region" aria-label="Live payment monitor">
+    <div class="mon-head"><h2><span class="pulse" aria-hidden="true"></span>Live payment monitor</h2><small>Test-set transactions, replayed</small></div>
+    <div class="counters">
+      <div><span>Checked</span><b class="num" id="c_all">0</b></div>
+      <div><span>Allowed</span><b class="num" id="c0" style="color:var(--ok)">0</b></div>
+      <div><span>Verify</span><b class="num" id="c1" style="color:var(--warn)">0</b></div>
+      <div><span>Blocked</span><b class="num" id="c2" style="color:var(--bad)">0</b></div>
+    </div>
+    <ul class="feed" id="feed" aria-live="off"></ul>
+    <div class="mon-foot">Select any row to open it in the checker. "Actual" shows the true label from the dataset.</div>
+  </div>
+</div></div>
+
+<section id="try"><div class="wrap">
+  <h2 class="title">Check a payment</h2>
+  <p class="sub">Pick an example or type your own values. The same engine that powers the monitor scores it, right in your browser.</p>
+  <div class="tester">
+    <div class="panel">
+      <h3>Payment details</h3>
+      <div class="presets" id="presets"></div>
+      <form id="f" autocomplete="off">
+        <div><label for="amount">Amount (₹)</label><input id="amount" type="number" min="1" max="100000" step="1" required></div>
+        <div><label for="txn_type">Payment type</label>
+          <select id="txn_type"><option value="P2P">Person to person</option><option value="P2M">Merchant</option><option value="QR">QR scan</option><option value="BILL">Bill payment</option><option value="COLLECT">Collect request</option></select></div>
+        <div><label for="receiver_category">Receiver</label>
+          <select id="receiver_category"><option value="merchant">Merchant</option><option value="individual">Individual</option><option value="utility">Utility or biller</option><option value="unknown_vpa">Unknown UPI ID</option></select></div>
+        <div><label for="receiver_complaints">Fraud reports on receiver</label><input id="receiver_complaints" type="number" min="0" step="1" required></div>
+        <div><label for="hour">Hour of day (0 to 23)</label><input id="hour" type="number" min="0" max="23" step="1" required></div>
+        <div><label for="dow">Day of week</label>
+          <select id="dow"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></div>
+        <div class="full"><label for="remark">Payment note</label><input id="remark" type="text" maxlength="60" placeholder="For example: groceries, refund, KYC update"></div>
+        <div><label for="sender_avg_amount">Sender's usual amount (₹)</label><input id="sender_avg_amount" type="number" min="1" step="1" required></div>
+        <div><label for="balance_before">Balance before payment (₹)</label><input id="balance_before" type="number" min="1" step="1" required></div>
+        <div><label for="account_age_days">Sender account age (days)</label><input id="account_age_days" type="number" min="0" step="1" required></div>
+        <div><label for="txns_last_1h">Payments in the last hour</label><input id="txns_last_1h" type="number" min="0" step="1" required></div>
+        <div class="full"><label for="txns_last_24h">Payments in the last 24 hours</label><input id="txns_last_24h" type="number" min="0" step="1" required></div>
+        <button class="go" type="submit">Check this payment</button>
+      </form>
+    </div>
+    <div class="panel" id="out" aria-live="polite"></div>
+  </div>
+</div></section>
+
+<section id="how" class="alt"><div class="wrap">
+  <h2 class="title">Three layers, one decision</h2>
+  <p class="sub">Rules catch the obvious scams instantly. The models catch the patterns rules miss. The final layer takes the stricter of the two.</p>
+  <div class="flow">
+    <div><span class="k">Input</span><h3>A payment arrives</h3><p>Amount, time, receiver, note and the sender's recent behaviour become 25 numeric signals.</p></div>
+    <div><span class="k">Layer 1</span><h3>Rule engine</h3><p>Six expert rules, such as a receiver with 5 or more fraud reports, or a collect request with a scam-like note.</p></div>
+    <div><span class="k">Layer 2</span><h3>Machine learning</h3><p>Logistic Regression, Decision Tree, Random Forest and Gradient Boosting each score the fraud risk. Random Forest is the default.</p></div>
+    <div><span class="k">Layer 3</span><h3>Final decision</h3>
+      <div class="zones">
+        <span class="pill d0">Allow below 35%</span><span class="pill d1">Verify 35% to 70%</span><span class="pill d2">Block at 70% or more</span>
+      </div></div>
+  </div>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <h2 class="title">How well it works</h2>
+  <p class="sub" id="resSub"></p>
+  <div class="res">
+    <div class="panel">
+      <h3>Model comparison on unseen data</h3>
+      <div style="overflow-x:auto"><table id="mt"></table></div>
+      <p class="muted" style="margin:12px 0 0;font-style:normal;color:var(--ink2)">Fraud is only 4% of payments, so accuracy alone flatters every model. Precision, recall and F1 measure how well the fraud class is caught. The best model is chosen by 5-fold cross-validation, not by test score.</p>
+    </div>
+    <div class="panel">
+      <h3>What happens to every payment (full system)</h3>
+      <p style="margin:0;font-size:14.5px;color:var(--ink2)">Fraudulent payments</p>
+      <div class="stack" id="stF" role="img"></div>
+      <p style="margin:12px 0 0;font-size:14.5px;color:var(--ink2)">Genuine payments</p>
+      <div class="stack" id="stL" role="img"></div>
+      <div class="legendrow" style="margin-top:10px"><span class="a">Allowed</span><span class="b">Asked to verify</span><span class="c">Blocked</span></div>
+      <p id="stNote" style="margin:0;font-size:14.5px;color:var(--ink2)"></p>
+    </div>
+  </div>
+  <div class="figs">
+    <figure><img alt="ROC and precision-recall curves for the four models" src="{{IMG_ROC}}"><figcaption>ROC and precision-recall curves. All four models separate fraud from genuine payments well; the curves closest to the top corner are best.</figcaption></figure>
+    <figure><img alt="Top 12 features by Random Forest importance" src="{{IMG_FI}}"><figcaption>The signals the Random Forest relies on most when it scores a payment.</figcaption></figure>
+  </div>
+  <figure style="margin-top:24px"><img alt="Confusion matrices for the four models" src="{{IMG_CM}}"><figcaption>Confusion matrices on the 4,997-payment test set: how many genuine and fraudulent payments each model got right and wrong.</figcaption></figure>
+</div></section>
+
+<section id="method" class="alt"><div class="wrap">
+  <h2 class="title">How it was built</h2>
+  <p class="sub">A reproducible Python pipeline, one script per stage.</p>
+  <ol class="method">
+    <li><h3>Data collection</h3><p>25,000 simulated UPI payments, 4% fraud, generated from five real scam patterns. <code>01_collect_data.py</code></p></li>
+    <li><h3>Preprocessing</h3><p>Duplicates and impossible amounts removed, text cleaned, timestamps split into hour and weekday. Missing values are filled inside the model pipeline to avoid data leakage. <code>02_preprocess.py</code></p></li>
+    <li><h3>Feature extraction</h3><p>25 signals such as amount versus the sender's usual amount, share of balance sent, night-time, scam words in the note and payment velocity. <code>03_feature_extraction.py</code></p></li>
+    <li><h3>Training</h3><p>Four algorithms on an 80/20 stratified split with class balancing and 5-fold cross-validation. <code>04_train_evaluate.py</code></p></li>
+    <li><h3>Evaluation</h3><p>Accuracy, precision, recall, F1, ROC-AUC, PR-AUC and confusion matrices on data the models never saw.</p></li>
+    <li><h3>Deployment to the web</h3><p>Trained models exported to JSON and run in the browser by a JavaScript engine that matches Python to 6 decimal places. <code>05</code> and <code>06</code> scripts</p></li>
+  </ol>
+</div></section>
+
+<section><div class="wrap"><div class="limits">
+  <h2 class="title">What to know</h2>
+  <p>The dataset is simulated, because real UPI fraud data is private. The scores show the pipeline works end to end. They are not a claim about performance on real bank traffic.</p>
+  <p>Precision for the best model is about 62%, so some genuine payments get a verification prompt. That is the reason for the middle "verify" zone: a prompt costs a few seconds, a wrong block costs a customer.</p>
+</div></div></section>
+</main>
+
+<footer><div class="wrap">
+  <b>UPIShield AI</b> is an academic project by <b>Aruli G K</b>, B.Tech Artificial Intelligence and Data Science, Erode Sengunthar Engineering College. Built with Python, scikit-learn and JavaScript. No data leaves your browser.
+</div></footer>
+
+<script>/*ENGINE*/</script>
+<script>const MODEL = /*MODEL*/;</script>
+<script>const SAMPLES = /*SAMPLES*/;</script>
+<script>
+(function(){
+  var E = UPIShield, M = MODEL, mt = M.metrics, L = mt.layered;
+  var $ = function(id){ return document.getElementById(id); };
+  var fields = ["amount","txn_type","receiver_category","receiver_complaints","hour","dow","remark","sender_avg_amount","balance_before","account_age_days","txns_last_1h","txns_last_24h"];
+  var ICON = {
+    0:'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0a8f1f"/><path d="M11 20.500 17.500 27 29 14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    1:'<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 38 35H2z" fill="#a86b00" stroke="#a86b00" stroke-width="3" stroke-linejoin="round"/><path d="M20 15v10M20 29.500v.5" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/></svg>',
+    2:'<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#c42a2b"/><path d="M13 13l14 14M27 13 13 27" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'
+  };
+  var NAME = ["Allow","Verify","Block"];
+  var SUB = ["Normal payment. It goes through.","Suspicious. Ask the sender for their UPI PIN or an OTP before sending.","High fraud risk. The payment is stopped and the sender is warned."];
+  var TYPE = {P2P:"Person to person",P2M:"Merchant",QR:"QR scan",BILL:"Bill payment",COLLECT:"Collect request"};
+  var RECV = {merchant:"merchant",individual:"individual",utility:"biller",unknown_vpa:"unknown UPI ID"};
+  var PRESETS = [
+    {n:"Grocery payment", v:{amount:450,txn_type:"P2M",receiver_category:"merchant",receiver_complaints:0,hour:18,dow:2,remark:"groceries",sender_avg_amount:500,balance_before:12000,account_age_days:900,txns_last_1h:0,txns_last_24h:2}},
+    {n:"Collect-request scam", v:{amount:4500,txn_type:"COLLECT",receiver_category:"unknown_vpa",receiver_complaints:4,hour:14,dow:1,remark:"refund",sender_avg_amount:600,balance_before:20000,account_age_days:400,txns_last_1h:1,txns_last_24h:2}},
+    {n:"Night-time account drain", v:{amount:38000,txn_type:"P2P",receiver_category:"individual",receiver_complaints:1,hour:3,dow:5,remark:"",sender_avg_amount:800,balance_before:39500,account_age_days:600,txns_last_1h:1,txns_last_24h:1}},
+    {n:"New account, rapid transfers", v:{amount:7000,txn_type:"P2P",receiver_category:"individual",receiver_complaints:0,hour:2,dow:3,remark:"",sender_avg_amount:900,balance_before:15000,account_age_days:5,txns_last_1h:7,txns_last_24h:12}},
+    {n:"Just under a limit", v:{amount:49500,txn_type:"P2P",receiver_category:"individual",receiver_complaints:2,hour:22,dow:4,remark:"",sender_avg_amount:3000,balance_before:90000,account_age_days:300,txns_last_1h:3,txns_last_24h:5}},
+    {n:"Phishing QR code", v:{amount:2500,txn_type:"QR",receiver_category:"unknown_vpa",receiver_complaints:4,hour:11,dow:0,remark:"kyc update",sender_avg_amount:700,balance_before:18000,account_age_days:700,txns_last_1h:0,txns_last_24h:1}}
+  ];
+  var inr = function(n){ return "₹" + Math.round(n).toLocaleString("en-IN"); };
+  var pct = function(x,d){ return (x).toFixed(d==null?1:d) + "%"; };
+
+  /* ---------- hero facts + results text ---------- */
+  $("fx1").textContent = pct(L.fraud_blocked_pct + L.fraud_verified_pct, 0);
+  $("fx2").textContent = pct(L.legit_allowed_pct, 0);
+  $("resSub").textContent = "Tested on " + mt.test_rows.toLocaleString("en-IN") + " payments the models never saw during training, " + mt.test_fraud + " of them fraud.";
+
+  /* ---------- tester ---------- */
+  function setForm(v){ fields.forEach(function(k){ $(k).value = v[k]; }); }
+  function readForm(){ var t = {}; fields.forEach(function(k){ var el=$(k); t[k] = (el.type==="number"||k==="dow") ? Number(el.value) : el.value; }); return t; }
+  PRESETS.forEach(function(p){
+    var b = document.createElement("button"); b.type="button"; b.textContent=p.n;
+    b.onclick = function(){ setForm(p.v); run(); };
+    $("presets").appendChild(b);
+  });
+  setForm(PRESETS[1].v);
+
+  function signals(f, t){
+    var s = [];
+    if (f.amount_to_avg_ratio >= 4) s.push("Amount is " + f.amount_to_avg_ratio.toFixed(1) + " times the sender's usual amount");
+    if (f.amount_to_balance_ratio >= 0.8) s.push(Math.round(f.amount_to_balance_ratio*100) + "% of the balance is being sent");
+    if (f.is_night) s.push("Sent at night (hour " + t.hour + ")");
+    if (f.receiver_complaints >= 1) s.push("Receiver has " + f.receiver_complaints + " fraud report" + (f.receiver_complaints>1?"s":""));
+    if (f.suspicious_remark) s.push("Note contains a scam-like word");
+    if (f.type_COLLECT) s.push("Collect request: the receiver is pulling money, not receiving a gift");
+    if (f.recv_unknown_vpa) s.push("Receiver is an unknown UPI ID");
+    if (f.is_new_account) s.push("Sender account is only " + f.account_age_days + " day" + (f.account_age_days===1?"":"s") + " old");
+    if (f.txns_last_1h >= 3) s.push(f.txns_last_1h + " payments in the last hour");
+    if (f.near_limit_amount) s.push("Amount sits just under a round limit");
+    return s;
+  }
+
+  var chosen = M.best;
+  function run(){
+    var t = readForm();
+    if (!$("f").checkValidity()) { $("f").reportValidity(); return; }
+    var f = E.extractFeatures(t), rules = E.ruleLayer(f), probs = {};
+    Object.keys(M.models).forEach(function(n){ probs[n] = E.predict(M.models[n], f, M.features); });
+    var p = probs[chosen], lvl = E.finalDecision(rules.level, p);
+    var opts = Object.keys(M.models).map(function(n){ return '<option value="'+n+'"'+(n===chosen?' selected':'')+'>'+n+(n===M.best?' (default)':'')+'</option>'; }).join("");
+    var why = rules.level > 0 && rules.level >= (p>=E.BLOCK_AT?2:p>=E.CHALLENGE_AT?1:0) && rules.level===lvl ? "Layer 1 set this decision." :
+              (lvl===0 ? "Neither layer raised an alarm." : "Layer 2 set this decision.");
+    if (rules.level>0 && lvl===rules.level && (p>=E.BLOCK_AT?2:p>=E.CHALLENGE_AT?1:0)===lvl) why = "Both layers agree.";
+    var sig = signals(f, t);
+    $("out").innerHTML =
+      '<h3>Result</h3>' +
+      '<div class="verdict d'+lvl+'">'+ICON[lvl]+'<div><div class="t">'+NAME[lvl]+'</div><div class="s">'+SUB[lvl]+'</div></div></div>' +
+      '<div class="meter"><b class="num" style="left:'+Math.max(6,Math.min(94,p*100))+'%">'+(p*100).toFixed(1)+'% fraud risk</b><i style="left:'+(p*100)+'%"></i></div>' +
+      '<div class="scale"><span>0%</span><span>Verify from '+(E.CHALLENGE_AT*100)+'%</span><span>Block from '+(E.BLOCK_AT*100)+'%</span><span>100%</span></div>' +
+      '<div class="step"><h4>Layer 1: rules</h4>' + (rules.reasons.length ? '<ul>'+rules.reasons.map(function(r){ return '<li>'+r.text+' ('+(r.level===2?'block':'verify')+')</li>'; }).join("")+'</ul>' : '<div class="muted">No rule triggered.</div>') + '</div>' +
+      '<div class="step"><h4>Layer 2: model scores</h4><div class="bars">' +
+        Object.keys(probs).map(function(n){ return '<div class="row'+(n===chosen?' sel':'')+'"><span>'+n+'</span><div class="track"><div class="fill" style="width:'+(probs[n]*100)+'%"></div></div><span class="num" style="text-align:right">'+(probs[n]*100).toFixed(1)+'%</span></div>'; }).join("") + '</div>' +
+        '<div class="modelpick"><label for="modelSel" style="display:inline">Model used for the decision:</label> <select id="modelSel">'+opts+'</select></div></div>' +
+      '<div class="step"><h4>Layer 3: '+NAME[lvl]+'</h4><div style="font-size:14.5px;color:var(--ink2)">'+why+' The final decision is the stricter of the two layers.</div>' +
+        '<h4 style="margin-top:12px">Risk signals noticed</h4>' + (sig.length ? '<ul>'+sig.map(function(x){return '<li>'+x+'</li>';}).join("") + '</ul>' : '<div class="muted">None. This looks like a normal payment.</div>') + '</div>';
+    $("modelSel").onchange = function(){ chosen = this.value; run(); };
+  }
+  $("f").addEventListener("submit", function(e){ e.preventDefault(); run(); });
+  run();
+
+  /* ---------- live monitor ---------- */
+  var counts = [0,0,0], total = 0, idx = 0, feed = $("feed");
+  function pushOne(first){
+    var s = SAMPLES[idx % SAMPLES.length]; idx++;
+    var f = E.extractFeatures(s), r = E.ruleLayer(f);
+    var p = E.predict(M.models[M.best], f, M.features), lvl = E.finalDecision(r.level, p);
+    counts[lvl]++; total++;
+    $("c_all").textContent = total; $("c0").textContent = counts[0]; $("c1").textContent = counts[1]; $("c2").textContent = counts[2];
+    var li = document.createElement("li"); li.tabIndex = 0; li.setAttribute("role","button");
+    if (!first) li.className = "new";
+    var now = new Date(), ts = now.toLocaleTimeString("en-IN",{hour12:false});
+    li.innerHTML = '<span class="l1 num">'+inr(s.amount)+' · '+TYPE[s.txn_type]+'</span>' +
+      '<span class="l2 num">'+ts+' · to '+RECV[s.receiver_category]+' · risk '+(p*100).toFixed(0)+'%</span>' +
+      '<span class="r"><span class="pill d'+lvl+'">'+NAME[lvl]+'</span><span class="tag'+(s.actual?' fraud':'')+'">Actual: '+(s.actual?'fraud':'genuine')+'</span></span>';
+    var open = function(){ setForm(s); run(); document.getElementById("try").scrollIntoView(); };
+    li.onclick = open; li.onkeydown = function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); open(); } };
+    feed.insertBefore(li, feed.firstChild);
+    while (feed.children.length > 6) feed.removeChild(feed.lastChild);
+  }
+  for (var i=0;i<6;i++) pushOne(true);
+  var timer = setInterval(pushOne, 1600);
+  document.addEventListener("visibilitychange", function(){
+    clearInterval(timer); if (!document.hidden) timer = setInterval(pushOne, 1600);
+  });
+  feed.addEventListener("mouseenter", function(){ clearInterval(timer); });
+  feed.addEventListener("mouseleave", function(){ clearInterval(timer); timer = setInterval(pushOne, 1600); });
+
+  /* ---------- results table + stacked bars ---------- */
+  var h = "<tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>ROC-AUC</th></tr>";
+  mt.models.forEach(function(r){
+    h += '<tr'+(r.Model===mt.best_model?' class="best"':'')+'><td>'+r.Model+(r.Model===mt.best_model?' (best)':'')+'</td>' +
+      [r.Accuracy,r.Precision,r.Recall,r.F1,r.ROC_AUC].map(function(x){return '<td class="num">'+(x*100).toFixed(1)+'%</td>';}).join("") + '</tr>';
+  });
+  $("mt").innerHTML = h;
+  function stack(el, a, b, c, label){
+    el.setAttribute("aria-label", label);
+    [[a,"d0"],[b,"d1"],[c,"d2"]].forEach(function(x){
+      var d = document.createElement("div"); d.className = x[1]; d.style.width = x[0] + "%";
+      d.textContent = x[0] >= 6 ? x[0].toFixed(1) + "%" : ""; el.appendChild(d);
+    });
+  }
+  stack($("stF"), L.fraud_allowed_pct, L.fraud_verified_pct, L.fraud_blocked_pct,
+        "Fraud: "+L.fraud_allowed_pct.toFixed(1)+"% allowed, "+L.fraud_verified_pct.toFixed(1)+"% verify, "+L.fraud_blocked_pct.toFixed(1)+"% blocked");
+  stack($("stL"), L.legit_allowed_pct, L.legit_verified_pct, L.legit_blocked_pct,
+        "Genuine: "+L.legit_allowed_pct.toFixed(1)+"% allowed, "+L.legit_verified_pct.toFixed(1)+"% verify, "+L.legit_blocked_pct.toFixed(1)+"% blocked");
+  /* the fraud bar reads green=missed; reorder so it reads "blocked first" is not needed: colours carry the meaning */
+  $("stNote").textContent = "Rules alone catch only " + pct(L.rules_only_fraud_caught_pct,0) + " of fraud. Adding the " + mt.best_model + " model raises that to " + pct(L.fraud_blocked_pct + L.fraud_verified_pct,1) + ". Only " + pct(L.legit_blocked_pct,1) + " of genuine payments are wrongly blocked.";
+})();
+</script>
+</body>
+</html>
